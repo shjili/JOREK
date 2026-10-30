@@ -78,7 +78,7 @@ type(edge_elements)                               :: edge_elm_template
 type(particle_puffing)                            :: gas_puff, gas_puff2
 character(len=50)                                 :: rst_part_file
 
-real*8    :: rho_norm, t_norm, n_norm
+real*8    :: rho_norm, t_norm, n_norm, time_now
 
 integer   :: n_reflect
 integer   :: i, j, istep_inner_loop, group_num, config_num, valve_num, n_lcm_blocks, inner_stepsize
@@ -113,6 +113,9 @@ call sim%initialize()
 if (restart) then
   fieldreader = event(read_jorek_fields_interp_linear(basename='jorek', i=-1))
   call with(sim, fieldreader)
+  write(*,*) 'time in MHD' ,  sim%time
+  time_now=sim%time
+
 else
   if (sim%my_id == 0) write(*,*) 'ERROR: using this program without restarting from a jorek field is not possible. Please set restart=.t. in the namelist and provide a jorek_restart.h5 file'
   stop
@@ -130,7 +133,8 @@ if (restart_particles) then
   if (sim%my_id == 0) write(*,*) 'INFO: READING PARTICLES RESTART FILE =========='
   partreader = event(read_action(filename='part_restart.h5'))
   call with(sim, partreader) !<defines sim%groups and the corresponding particles
-
+  write(*,*) 'time in RE' ,  sim%time
+  sim%time = time_now
   !TODO? Sven: We should make an option to use partreader but increase n_particles; may be similar to phi_zero_whrite to a sim_in and sim_out but with different allocation size.
 else
   if (sim%my_id == 0) write(*,*) 'INFO: INITIALIZING PARTICLES', sim%n_mpi, " mpi's "
@@ -230,7 +234,7 @@ neutral_collisions = neutral_collisions_from_config(sim)
 jorek_feedback = new_projection(sim%fields%node_list, sim%fields%element_list, &
                                 filter_n0 = filter_perp_n0, filter_hyper_n0 = filter_hyper_n0, filter_parallel_n0=filter_par_n0,            &
                                 filter = filter_perp, filter_hyper = filter_hyper, filter_parallel=filter_par, fractional_digits = 9,       &
-                                do_zonal = .false., calc_integrals=.false., to_vtk=.false., to_h5 = .false., basename='projections', nsub=2, &
+                                do_zonal = .false., calc_integrals=.false., to_vtk=.true., to_h5 = .true., basename='projections', nsub=2, &
                                 do_dirichlet=apply_dirichlet_proj)
 aux_node_list => jorek_feedback%node_list
 
